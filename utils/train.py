@@ -86,7 +86,7 @@ def train(
 
                     output = net(inputs)
 
-                    epoch_test_loss += criterion(output, labels)
+                    epoch_test_loss += criterion(output[0], labels)
 
                     number_correct += (torch.argmax(
                         output, dim=1) == labels).sum().item()
