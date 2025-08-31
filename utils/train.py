@@ -12,6 +12,40 @@ import wandb
 from utils.contexts import evaluating, training
 
 
+def calculate_gradient_norms(net: nn.Module) -> dict:
+    """
+    Calculate the L2 norm of gradients for all parameters in the network.
+    
+    Args:
+        net: The neural network module
+        
+    Returns:
+        dict: Dictionary containing gradient norms for each parameter
+    """
+    gradient_norms = {}
+    total_norm = 0.0
+    max_norm = 0.0
+    param_count = 0
+    grad_count = 0
+    
+    for name, param in net.named_parameters():
+        param_count += 1
+        if param.grad is not None:
+            grad_count += 1
+            param_norm = param.grad.data.norm(2)
+            gradient_norms[f"grad_norm/{name}"] = param_norm.item()
+            total_norm += param_norm.item() ** 2
+            max_norm = max(max_norm, param_norm.item())
+    
+    # Add total gradient norm
+    gradient_norms["grad_norm/total"] = total_norm ** 0.5
+    gradient_norms["grad_norm/max"] = max_norm
+    gradient_norms["grad_norm/params_with_grad"] = grad_count
+    gradient_norms["grad_norm/total_params"] = param_count
+    
+    return gradient_norms
+
+
 def train(
     net: nn.Module,
     train_data_loader: DataLoader,
@@ -54,6 +88,8 @@ def train(
 
                 nn.utils.clip_grad_value_(
                     net.parameters(), clip_value=config['optimizer']['grad_clip_value'])
+                
+                gradient_norms = calculate_gradient_norms(net)
 
                 optimizer.step()
 
@@ -68,7 +104,8 @@ def train(
                     batch_idx,
                     "train_step":
                     config['task']['T'] * (batch_idx + 1) +
-                    epoch_idx * len(train_data_loader) * config['task']['T'] - 1
+                    epoch_idx * len(train_data_loader) * config['task']['T'] - 1,
+                    **gradient_norms
                 }
 
                 pprint.pprint(logging_data)
